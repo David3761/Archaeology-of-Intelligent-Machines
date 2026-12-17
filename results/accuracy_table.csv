@@ -1,0 +1,5 @@
+model,RMSE mean,RMSE std,R2 mean,R2 std,Train time mean (s)
+Linear regression,10.392,0.498,0.586,0.046,0.001
+Cubic + ridge,8.542,2.301,0.703,0.171,0.147
+GMDH,8.563,1.245,0.714,0.091,0.04
+Neural network,5.963,0.762,0.862,0.038,0.546

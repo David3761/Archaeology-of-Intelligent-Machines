@@ -122,6 +122,7 @@ def plot_curve(curve, path):
     ax.set_xscale("log")
     ax.set_xticks(med.index)
     ax.set_xticklabels([str(s) for s in med.index])
+    ax.minorticks_off()
     ax.set_xlabel("number of training rows")
     ax.set_ylabel("median RMSE on test rows (MPa)")
     ax.set_title("Error against training set size")

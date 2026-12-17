@@ -5,14 +5,14 @@ Every model has the same interface:
     model.fit(X, y, groups=None)   # groups = mix_id of the training rows (optional)
     model.predict(X)
 
-Rules followed here (they are in the project checklist):
+Rules followed here:
 - Inputs are scaled INSIDE each model, using the training rows only.
 - Settings are chosen using the training rows only. The grid search below
   runs on the training rows that fit() receives, never on test rows.
 - Settings are chosen with GroupKFold, so all rows of one mix stay on the
   same side inside the inner split too.
 
-Settings tried (write this in the report):
+Settings tried:
 - CubicRidge: alpha in ALPHAS below, chosen by 5-fold grouped cross-validation.
 - NeuralNet: fixed settings, see NN_SETTINGS. Change them only by comparing
   results on training rows (for example with grouped cross-validation).
@@ -116,10 +116,10 @@ class NeuralNet:
 
 
 class GMDHModel:
-    """Adapter that gives Person A's GMDH (src/gmdh.py) the common interface.
+    """Adapter that gives our GMDH (src/gmdh.py) the common interface.
 
-    Person A's class needs checking rows passed in: fit(X_train, y_train, X_check, y_check).
-    This adapter does what the project checklist asks:
+    The GMDH class needs checking rows passed in: fit(X_train, y_train, X_check, y_check).
+    This adapter:
     - scales the inputs using the training rows only;
     - splits the checking rows (default 40%) off the training rows only,
       grouped by mix, and never touches the test rows;
