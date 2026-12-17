@@ -1,0 +1,26 @@
+figure.constrained_layout.use: True
+figure.facecolor: white
+savefig.dpi: 150
+font.size: 10
+text.color: 191919
+axes.titlesize: 11
+axes.titlelocation: left
+axes.titleweight: bold
+axes.labelcolor: 666666
+axes.edgecolor: c2c2c2
+axes.spines.top: False
+axes.spines.right: False
+axes.spines.left: False
+axes.grid: True
+axes.grid.axis: y
+axes.axisbelow: True
+axes.prop_cycle: cycler("color", ["257de0", "f47230"])
+grid.color: e7e7e7
+grid.linewidth: 0.8
+xtick.color: 666666
+ytick.color: 666666
+xtick.major.size: 0
+ytick.major.size: 0
+legend.frameon: False
+lines.linewidth: 2
+xtick.minor.size: 0
