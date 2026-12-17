@@ -1,0 +1,192 @@
+\pdfoutput=1
+
+\documentclass[11pt]{article}
+
+\usepackage{acl}
+
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+
+\title{Rebuilding Ivakhnenko's 1971 GMDH Network \\
+  \hfill \\
+  \small{Archaeology of Intelligent Machines, 2026}}
+
+\author{David-Theodor Vlaicu \\
+  \texttt{david-theodor.vlaicu@s.unibuc.ro} \\\And
+  Dan-Nicolae Craciun \\
+  \texttt{dan-nicolae.craciun@s.unibuc.ro}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+GMDH (Group Method of Data Handling) is a way of building networks with several layers without backpropagation. We rebuild the network that A. G. Ivakhnenko used in 1971 to describe the British economy and get the same outputs as the paper for all 13 years, up to rounding. When we shuffle the data so that there is nothing left to learn, though, about half of the networks still get an error as low as the one in the paper. On 1005 measurements of concrete strength, GMDH is better than linear regression, about the same as a cubic polynomial and worse than a small neural network.
+\end{abstract}
+
+\section{Introduction}
+\label{section:intro}
+
+We find the beginnings of intelligent machines interesting, both because of the ideas that led to the AI we use today and because of the reasons scientists had for doing research in this field. Most neural networks are now trained with backpropagation, so we were curious how somebody could train a network with several layers in 1971.
+
+The network we picked comes from \citet{ivakhnenko1971}, who wanted to describe complicated systems, like the economy of a country, from very little data. A single large polynomial in all the inputs gets out of hand quickly: with 14 inputs and degree 8 it has 319,770 terms, and the paper only had 13 years of data. GMDH builds the polynomial out of small pieces instead, one layer at a time, and throws away the pieces that do not work.
+
+We wrote GMDH ourselves to see whether we get the same numbers as the paper and whether its low error means that the network really learned something. Then we compared it with other models on a larger dataset, about concrete.
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item \textbf{David-Theodor Vlaicu:} the data about the British economy, the GMDH code, rebuilding the 1971 network, the prediction for 1969 and the test on shuffled data.
+  \item \textbf{Dan-Nicolae Craciun:} the concrete data, the other three models and the two evaluations that compare all four.
+\end{itemize}
+
+\paragraph{Previous work.} \citet{ivakhnenko1971} took the economic variables from \citet{parks1969}. \citet{parks1975} went back to the same economy, used GMDH to find a set of differential equations for it, and then looked for the best way to control it. \citet{anastasakis2001} review the later history of the method, and point out that neural networks need long data samples and leave many choices to the user. \citet{schmidhuber2015} writes that GMDH networks ``were perhaps the first'' deep learning systems of the feedforward multilayer perceptron type. The method is still used: \citet{dag2016} wrote an R package that does short-term forecasting with it.
+
+\paragraph{What we did not understand.} The paper says that the lowest error, 2.71\%, is reached in the sixth layer, but in our network this is the error of the third layer, and the final equation printed in the paper is from the third layer too. It also says that each layer keeps its 14 most accurate units, yet only 9 of the units it keeps in the first layer are in our top 14. In the same way, the inputs should be the 14 most correlated with the output, but by our calculation only 8 of them are. We may be missing something, because the paper does not explain these choices further.
+
+\paragraph{What we learned.} Both of us learned the foundations of today's neural networks. Next, we would both like to find out how the GMDH model was optimised after 1971.
+
+\section{Approach}
+\label{section:approach}
+
+The code, the data and the results are at \url{https://github.com/David3761/Archaeology-of-Intelligent-Machines}.
+
+\subsection{How GMDH works}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/network.pdf}
+  \caption{A simplified GMDH network. Each unit is connected to only two inputs. Blue units are kept, grey ones are dropped. The 1971 network has 91 units in each layer and keeps 14.}
+  \label{fig:network}
+\end{figure*}
+
+The network is made of small formulas, which we call units. A unit only sees two inputs, $a$ and $b$, and computes
+\begin{equation*}
+  y = w_0 + w_1 a + w_2 b + w_3 a^2 + w_4 b^2 + w_5 ab .
+\end{equation*}
+The six weights are the ones with the smallest sum of squared errors on the training data (least squares). They are calculated directly, in one step, so there is no need for backpropagation.
+
+The first layer has a unit for every pair of inputs, so 91 units for 14 inputs. Two inputs usually say little about the output, so most units are not very useful. To find the good ones we test them on a second group of data, the checking data, keep the best 14 and drop the rest (Figure~\ref{fig:network}). You can think of it as a contest with several rounds: the contestants prepare on the training data, and the checking data is the jury that decides who goes to the next round.
+
+The outputs of those 14 units are the inputs of the next layer, which is built in the same way. Every unit squares its inputs, so the degree of the polynomial doubles with each layer: 2, 4, 8 and so on. We stop when the smallest error on the checking data no longer goes down, and the best unit of the last layer gives the prediction.
+
+Unlike in the networks we are used to, the weights of a finished layer never change again, and we do not pick the number of layers in advance. The checking data is what we now call a validation set.
+
+\subsection{Rebuilding the 1971 network}
+
+Table I of the paper has 7 yearly series about the British economy between 1954 and 1968: taxes on households and on companies, transfers from the government, government spending, capital stock, net investment abroad, and the output $\Phi_1$, an index of how well the economy is doing (close to 1 is good). The paper does not say who collected the numbers or in what units they are.
+
+Several series go up almost every year, so they would look related even if they were not. This is why the paper fits a smooth trend to each series and works with the deviation from it, $(\text{value} - \text{trend}) / \text{trend}$, where 0.02 means 2\% above the trend. The network gets 14 of these deviations, from the same year and from up to 4 years earlier, and predicts the deviation of $\Phi_1$.
+
+This leaves the years from 1956 to 1968. Like the paper, we use 1956, 1957 and 1963 for checking and the other 10 for training. Some inputs for 1956 and 1957 are from before the table starts. The paper does not say what it did about this, but we only get its numbers if we put 0 in the empty places.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/rebuilt.pdf}
+  \caption{Outputs of our network with three layers, next to the real values of $\Phi_1$.}
+  \label{fig:rebuilt}
+\end{figure}
+
+The final equation of the paper is in the third layer, so we also stopped there. For all 13 years our outputs are within 0.00005 of the printed ones, although we had not told the network which units to keep. They are also close to the real values (Figure~\ref{fig:rebuilt}), but the network was built on these years, so 1969 is a more interesting test.
+
+Five of the inputs for 1969 are not in Table I and we entered them separately. The network predicts $\Phi_1 = 0.698$, and the real value was 0.691, so the error is 0.99\%. Two guesses that anyone could make without a network are the trend, 0.686, with an error of 0.77\%, and the value from 1968, 0.709, with an error of 2.60\%. So the trend alone was slightly better, although one year is too little to say which is better in general.
+
+\begin{table}[t]
+  \centering
+  \begin{tabular}{crr}
+    \hline
+    \textbf{Layers} & \textbf{Checking error} & $\mathbf{\Phi_1}$ \textbf{for 1969} \\
+    \hline
+    1 & 45.24\% & 0.695 \\
+    2 & 23.83\% & 0.160 \\
+    3 & 2.70\% & 0.698 \\
+    4 & 0.30\% & 0.697 \\
+    5 & 0.04\% & 0.694 \\
+    6 & 0.04\% & $-9.8 \times 10^{14}$ \\
+    \hline
+  \end{tabular}
+  \caption{The network after each added layer. The checking error is the sum of the squared errors divided by the sum of the squared real values. The real $\Phi_1$ for 1969 is 0.691.}
+  \label{tab:layers}
+\end{table}
+
+When we let the network decide by itself when to stop, it went up to 6 layers (Table~\ref{tab:layers}). The checking error falls to almost 0, but the prediction for 1969 becomes a huge negative number, for an index that always stayed between 0.67 and 0.75. With 6 layers the network is a polynomial of degree 64. It goes very close to the points it was built on, but anywhere else it can give almost any value.
+
+\subsection{Could the low error be luck?}
+
+Every layer picks its best units out of 91 using only 3 years, so some of them will look good by accident. To see how often this happens, we shuffled the values of $\Phi_1$ between the 13 years, so that the inputs no longer have anything to do with the output, and trained a network with 3 layers. We repeated this 300 times.
+
+In 49\% of the runs the error was 2.71\% or lower. The paper calls this error ``extremely low'', but a network trained on shuffled data gets there about half of the time.
+
+We think this happens because the same 3 years are used both to choose the units and to report the error. It is a bit like taking an exam with the same questions you practised on, where a good grade does not say much. Today we would keep a separate test set, but 13 years are too few for that.
+
+\subsection{Comparison with other models}
+
+For this part we needed more data. We used the dataset of \citet{yeh1998}, who predicted the strength of concrete with neural networks. It is in the UCI repository, under a CC BY 4.0 licence. Each of the 1030 rows is a laboratory test, with the amounts of 7 ingredients and the age of the concrete in days as inputs, and the strength in megapascals (MPa) as output. No values are missing. We removed 25 rows that were exact copies of others.
+
+The remaining 1005 rows come from only 428 different mixes, since the same mix is often tested at several ages. With a random split, about 75\% of the test rows have their mix in the training data too, so the model has already seen almost the same concrete. This is why we kept all the rows of a mix on the same side of every split.
+
+We compared four models:
+\begin{itemize}
+  \item linear regression, as the baseline
+  \item a full polynomial of degree 3, with 164 terms, which is the kind of model that GMDH was meant to replace. A ridge penalty, chosen by cross-validation on the training data, keeps its weights small.
+  \item our GMDH, with 14 units kept in each layer, at most 8 layers, and 40\% of the training rows used as checking data
+  \item a neural network with two hidden layers of 64 units, trained with backpropagation
+\end{itemize}
+
+\begin{table}[t]
+  \centering
+  \begin{tabular}{lrr}
+    \hline
+    \textbf{Model} & \textbf{RMSE (MPa)} & $\mathbf{R^2}$ \\
+    \hline
+    Linear regression & 10.39 $\pm$ 0.50 & 0.59 \\
+    Cubic + ridge & 8.54 $\pm$ 2.30 & 0.70 \\
+    GMDH & 8.56 $\pm$ 1.25 & 0.71 \\
+    Neural network & \textbf{5.96} $\pm$ 0.76 & \textbf{0.86} \\
+    \hline
+  \end{tabular}
+  \caption{Mean over 30 splits of the concrete data, with the standard deviation for RMSE. RMSE is roughly the size of a typical error, and $R^2$ is the share of the variation that the model explains.}
+  \label{tab:models}
+\end{table}
+
+For the first evaluation we used the same 30 random splits for all the models, each with 20\% of the mixes in the test set (Table~\ref{tab:models}). The neural network won on all 30, and GMDH beat linear regression on 27. GMDH and the cubic polynomial have almost the same average error. The polynomial was better on 20 of the 30 splits, but on some of the others it was much worse, which is why its standard deviation is so large.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/small_data.pdf}
+  \caption{Median error on the test data over 10 runs, for different numbers of training rows.}
+  \label{fig:small}
+\end{figure}
+
+The second evaluation is about little data, since this is what GMDH was made for. We trained on 20, 80, 320 and 700 rows (Figure~\ref{fig:small}). GMDH was better than the cubic polynomial at all four sizes, which agrees with Ivakhnenko's argument against fitting the full polynomial in one go. With 20 and 80 rows it was still worse than linear regression, though, and the neural network was always ahead.
+
+\subsection{Tools and training time}
+
+We wrote GMDH from scratch in Python with NumPy, and used scikit-learn for the other models, pandas for the data and Matplotlib for the figures. Everything ran on a laptop with an AMD Ryzen AI 9 365 processor and no GPU. The 1971 network trains in about 10 ms. On the concrete data, one training takes on average 0.04 s for GMDH and 0.55 s for the neural network, and the whole evaluation takes under a minute.
+
+GMDH has no gradients, so tricks like gradient clipping do not apply. We only scaled the inputs, using the training data, and limited the predictions of GMDH on the concrete data to the range of strengths seen in training, because a large polynomial can give absurd values for an unusual mix.
+
+\section{Limitations}
+\label{section:limitations}
+
+The economy data is very small. The error of the 1971 network could be a coincidence, but with 13 years we cannot show that it is one. The prediction for 1969 does not settle this either, because it is a single year. Five of its inputs, such as the taxes and the government spending, are also from 1969 itself, so nobody could have made it in 1968.
+
+GMDH can fail badly on new data, like in the last row of Table~\ref{tab:layers}, and the checking error does not show it. It also tries all pairs of inputs, so it does not scale well: for an image of only 32 by 32 pixels, the first layer would have more than 500,000 units.
+
+The comparison on concrete is not completely fair. We only tuned the ridge penalty, while GMDH and the neural network had fixed settings. On 27 of the 30 splits GMDH reached our limit of 8 layers, so it might do better with a higher one.
+
+\section{Conclusions and Future Work}
+\label{section:conclusions}
+
+We managed to rebuild a network from 1971 and got the same numbers as the paper. We are less convinced by what the paper concludes from them, since shuffled data gives the same error about half of the time and the trend alone predicts 1969 slightly better. On the concrete data GMDH did reasonably well, but the small neural network was better in both evaluations.
+
+If we started again, we would also tune GMDH and the neural network, and let GMDH go past 8 layers. We would also like to try what was added to the method later, like the other types of units and the regularised least squares in the package of \citet{dag2016}.
+
+We both liked the topic, but not the materials that we had for it, and better ones would have made the project more enjoyable. For future projects at this course, it would be interesting to run the same shuffling test on other old papers, since it only takes a few lines of code.
+
+\bibliography{references}
+
+\end{document}

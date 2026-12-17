@@ -38,6 +38,7 @@ class Unit:
         return self.get_terms(X) @ self.weights
 
     def get_terms(self, X):
+        """Toate randurile din prima coloana si toate randurile din a doua"""
         first = X[:, self.first_column]
         second = X[:, self.second_column]
         return build_terms(first, second)
